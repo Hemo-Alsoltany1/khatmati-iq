@@ -619,7 +619,8 @@ def json_response(
     for key, value in (headers or {}).items():
         handler.send_header(key, value)
     handler.end_headers()
-    handler.wfile.write(raw)
+    if handler.command != "HEAD":
+        handler.wfile.write(raw)
 
 
 def error_response(handler: BaseHTTPRequestHandler, status: int, message: str) -> None:
@@ -1227,20 +1228,24 @@ class KhatmaHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         self.handle_request("GET")
 
+    def do_HEAD(self) -> None:  # noqa: N802
+        self.handle_request("HEAD")
+
     def do_POST(self) -> None:  # noqa: N802
         self.handle_request("POST")
 
     def handle_request(self, method: str) -> None:
+        effective_method = "GET" if method == "HEAD" else method
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
         is_oauth_path = path.startswith("/auth/")
         try:
             cleanup_ephemeral_state()
             if is_oauth_path:
-                self.handle_oauth(method, path, parsed.query)
+                self.handle_oauth(effective_method, path, parsed.query)
                 return
             if path.startswith("/api/"):
-                self.handle_api(method, path)
+                self.handle_api(effective_method, path)
                 return
             self.serve_frontend(path)
         except AppError as exc:
@@ -1338,7 +1343,8 @@ class KhatmaHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", mime_type)
             self.send_header("Content-Length", str(len(content)))
             self.end_headers()
-            self.wfile.write(content)
+            if self.command != "HEAD":
+                self.wfile.write(content)
             return
 
         index_path = STATIC_DIR / "index.html"
@@ -1347,7 +1353,8 @@ class KhatmaHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
-        self.wfile.write(content)
+        if self.command != "HEAD":
+            self.wfile.write(content)
 
     def handle_api(self, method: str, path: str) -> None:
         conn = db_connection()
