@@ -1576,7 +1576,10 @@ function renderQuranReader() {
             <h2>${content ? escapeHtml(content.surahName) : `السورة ${state.quranReader.surahNumber}`}</h2>
             <p>قراءة عامة مباشرة من داخل الموقع بدون الحاجة إلى تسجيل دخول.</p>
           </div>
-          <button class="button-ghost" data-action="close-quran-reader">إغلاق</button>
+          <div class="reader-head-actions">
+            <button class="button-secondary" data-action="toggle-quran-fullscreen">عرض القرآن بملء الشاشة</button>
+            <button class="button-ghost" data-action="close-quran-reader">إغلاق</button>
+          </div>
         </div>
         <div class="reader-comfort-strip">
           <span>عرض مريح وطويل للنظر</span>
@@ -1625,6 +1628,31 @@ function renderQuranReader() {
       </div>
     </div>
   `;
+}
+
+async function toggleQuranFullscreen() {
+  const target = document.querySelector(".quran-reader-sheet");
+  if (!(target instanceof HTMLElement)) {
+    return;
+  }
+
+  if (document.fullscreenElement === target) {
+    if (typeof document.exitFullscreen === "function") {
+      await document.exitFullscreen();
+    }
+    return;
+  }
+
+  if (typeof target.requestFullscreen !== "function") {
+    showToast("ميزة ملء الشاشة غير مدعومة في هذا المتصفح.", "error");
+    return;
+  }
+
+  if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+    await document.exitFullscreen();
+  }
+
+  await target.requestFullscreen();
 }
 
 function renderConfirmDialog() {
@@ -2163,6 +2191,11 @@ async function handleAction(action, button) {
 
     if (action === "open-surah-reader") {
       await openQuranReader(Number(button.dataset.surah));
+      return;
+    }
+
+    if (action === "toggle-quran-fullscreen") {
+      await toggleQuranFullscreen();
       return;
     }
 
