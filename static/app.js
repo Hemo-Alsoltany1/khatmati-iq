@@ -142,6 +142,7 @@ const state = {
     loading: false,
     surahNumber: null,
     content: null,
+    immersive: false,
   },
   confirmDialog: {
     open: false,
@@ -222,6 +223,12 @@ document.addEventListener("input", (event) => {
   }
   if (target.id === "password" && state.authMode === "register") {
     updatePasswordHintMessage(target.value);
+  }
+});
+
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && state.quranReader.open && !state.quranReader.immersive) {
+    render();
   }
 });
 
@@ -1568,16 +1575,20 @@ function renderQuranReader() {
     return "";
   }
   const content = state.quranReader.content;
+  const expandedLabel =
+    state.quranReader.immersive || isQuranReaderFullscreen()
+      ? "الخروج من العرض الكامل"
+      : "عرض القرآن بملء الشاشة";
   return `
-    <div class="overlay">
-      <div class="reader-sheet quran-reader-sheet">
+    <div class="overlay ${state.quranReader.immersive ? "overlay-immersive" : ""}">
+      <div class="reader-sheet quran-reader-sheet ${state.quranReader.immersive ? "reader-sheet-immersive" : ""}">
         <div class="reader-head">
           <div class="section-copy">
             <h2>${content ? escapeHtml(content.surahName) : `السورة ${state.quranReader.surahNumber}`}</h2>
             <p>قراءة عامة مباشرة من داخل الموقع بدون الحاجة إلى تسجيل دخول.</p>
           </div>
           <div class="reader-head-actions">
-            <button class="button-secondary" data-action="toggle-quran-fullscreen">عرض القرآن بملء الشاشة</button>
+            <button class="button-secondary" data-action="toggle-quran-fullscreen">${expandedLabel}</button>
             <button class="button-ghost" data-action="close-quran-reader">إغلاق</button>
           </div>
         </div>
@@ -1630,9 +1641,19 @@ function renderQuranReader() {
   `;
 }
 
+function isQuranReaderFullscreen() {
+  return Boolean(document.fullscreenElement?.classList?.contains("quran-reader-sheet"));
+}
+
 async function toggleQuranFullscreen() {
   const target = document.querySelector(".quran-reader-sheet");
   if (!(target instanceof HTMLElement)) {
+    return;
+  }
+
+  if (state.quranReader.immersive) {
+    state.quranReader.immersive = false;
+    render();
     return;
   }
 
@@ -1643,16 +1664,21 @@ async function toggleQuranFullscreen() {
     return;
   }
 
-  if (typeof target.requestFullscreen !== "function") {
-    showToast("ميزة ملء الشاشة غير مدعومة في هذا المتصفح.", "error");
-    return;
+  if (typeof target.requestFullscreen === "function") {
+    try {
+      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        await document.exitFullscreen();
+      }
+      await target.requestFullscreen();
+      return;
+    } catch (error) {
+      // Fall back to immersive in-app mode on browsers that reject element fullscreen.
+    }
   }
 
-  if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
-    await document.exitFullscreen();
-  }
-
-  await target.requestFullscreen();
+  state.quranReader.immersive = true;
+  render();
+  showToast("تم تفعيل وضع القراءة الكامل داخل الصفحة لهذا الجهاز.");
 }
 
 function renderConfirmDialog() {
@@ -2379,6 +2405,7 @@ async function openQuranReader(surahNumber) {
     loading: true,
     surahNumber,
     content: null,
+    immersive: false,
   };
   render();
 
@@ -2396,11 +2423,15 @@ async function openQuranReader(surahNumber) {
 }
 
 function closeQuranReader(renderNow = true) {
+  if (isQuranReaderFullscreen() && typeof document.exitFullscreen === "function") {
+    void document.exitFullscreen().catch(() => {});
+  }
   state.quranReader = {
     open: false,
     loading: false,
     surahNumber: null,
     content: null,
+    immersive: false,
   };
   if (renderNow) {
     render();
