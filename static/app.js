@@ -730,7 +730,9 @@ function renderTopbar(path) {
           <span></span>
         </button>
         <button class="brand brand-button" data-action="navigate" data-path="/" aria-label="الرجوع إلى الصفحة الرئيسية">
-          <div class="brand-mark">۞</div>
+          <div class="brand-mark">
+            <img class="brand-logo" src="/static/logo-khatmati.svg" alt="" />
+          </div>
           <div class="brand-copy">
             <h1>ختمتي</h1>
             <p>ختمات جماعية، حسابات مستخدمين، وإحصائيات واضحة</p>
